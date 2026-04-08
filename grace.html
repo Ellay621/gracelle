@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Class News Report System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+ 
+    .top-bar { background: #3C3489; padding: 1rem 1.5rem; color: white; }
+    .top-bar h1 { font-size: 20px; font-weight: 600; }
+    .top-bar p { font-size: 13px; opacity: 0.8; margin-top: 3px; }
+ 
+    .container { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem; }
+ 
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+    .stat-card { background: white; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #e5e5e5; }
+    .stat-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .stat-value { font-size: 26px; font-weight: 600; color: #3C3489; }
+ 
+    .filter-section-label { font-size: 11px; font-weight: 600; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+ 
+    .search-input {
+      width: 100%; padding: 10px 14px; font-size: 14px;
+      border: 1px solid #ddd; border-radius: 8px;
+      background: white; color: #1a1a1a; margin-bottom: 1rem;
+      outline: none;
+    }
+    .search-input:focus { border-color: #7F77DD; }
+ 
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .filter-btn {
+      padding: 5px 14px; font-size: 13px; border-radius: 20px;
+      border: 1px solid #ccc; background: white; color: #555;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .filter-btn:hover { border-color: #7F77DD; color: #3C3489; }
+    .filter-btn.active { background: #EEEDFE; color: #3C3489; border-color: #AFA9EC; font-weight: 600; }
+    .filter-btn.period-btn { background: #FEFAF4; color: #854F0B; border-color: #FAC775; }
+    .filter-btn.period-btn.active { background: #FAEEDA; color: #633806; border-color: #EF9F27; font-weight: 600; }
+ 
+    .divider { border: none; border-top: 1px solid #ececec; margin: 0.75rem 0 1rem; }
+ 
+    .news-list { display: flex; flex-direction: column; gap: 10px; }
+ 
+    .news-card {
+      background: white; border: 1px solid #e5e5e5;
+      border-radius: 12px; padding: 1rem 1.25rem;
+      cursor: pointer; transition: border-color 0.15s;
+    }
+    .news-card:hover { border-color: #AFA9EC; }
+    .news-card.expanded { border-color: #7F77DD; }
+ 
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-left { flex: 1; }
+    .news-title { font-size: 15px; font-weight: 600; color: #1a1a1a; margin-bottom: 6px; }
+    .card-meta { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+ 
+    .badge { font-size: 11px; padding: 3px 10px; border-radius: 12px; }
+    .badge-reporter { background: #E1F5EE; color: #085041; font-weight: 600; }
+    .badge-date { background: #f0f0f0; color: #666; }
+    .badge-category { background: #EEEDFE; color: #3C3489; }
+    .badge-period { background: #FAEEDA; color: #633806; }
+ 
+    .chevron { font-size: 12px; color: #aaa; transition: transform 0.2s; margin-top: 3px; flex-shrink: 0; }
+    .chevron.open { transform: rotate(180deg); }
+ 
+    .news-body {
+      display: none; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid #f0f0f0;
+      font-size: 14px; color: #555; line-height: 1.75;
+    }
+    .news-body.show { display: block; }
+ 
+    .empty { text-align: center; padding: 2.5rem; color: #aaa; font-size: 14px; }
+ 
+    footer { text-align: center; padding: 2rem 1rem 1rem; font-size: 12px; color: #bbb; }
+ 
+    @media (max-width: 500px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat-value { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+ 
+  <div class="top-bar">
+    <h1>Class News Report System</h1>
+    <p>Compiled news reports from class presentations</p>
+  </div>
+ 
+  <div class="container">
+ 
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Reports</div>
+        <div class="stat-value" id="total-count">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Reporters</div>
+        <div class="stat-value" id="reporter-count">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Categories</div>
+        <div class="stat-value" id="cat-count">0</div>
+      </div>
+    </div>
+ 
+    <input class="search-input" type="text" id="search" placeholder="Search by news title or reporter name..." />
+ 
+    <div class="filter-section-label">Filter by category</div>
+    <div class="filter-bar" id="filter-bar"></div>
+ 
+    <div class="filter-section-label">Filter by period</div>
+    <div class="filter-bar" id="period-bar"></div>
+ 
+    <hr class="divider" />
+ 
+    <div class="news-list" id="news-list"></div>
+ 
+  </div>
+ 
+  <footer>Class News Report System &mdash; School Project</footer>
+ 
+  <script>
+    const news = [
+      // ── PRELIM ──────────────────────────────────────────
+      {
+        title: "Baby Abduction Case in South Cotabato",
+        reporter: "Aguahon", date: "Nov 25, 2025",
+        category: "Crime & Safety", period: "Prelim",
+        body: "Authorities confirmed a woman under police custody as the primary suspect in the abduction of a newborn from South Cotabato Provincial Hospital. Parents positively identified the suspect. Police are investigating possible accomplices. The suspect may face charges under RA 7610. The incident raises serious concerns about hospital security measures and the protection of newborns."
+      },
+      {
+        title: "Killing of a Barangay Captain in Digos City",
+        reporter: "Ambaan", date: "Nov 26, 2025",
+        category: "Crime & Safety", period: "Prelim",
+        body: "Barangay Captain Oscar 'Dodong' Bucol Jr. was shot and killed in Barangay Tres de Mayo while conducting a Facebook Live broadcast while assisting a community resident. He was rushed to a nearby hospital but was declared dead on arrival. Authorities are actively investigating suspects and motives. The incident highlights the serious risks faced by barangay-level public officials."
+      },
+      {
+        title: "LTO Suspends Impounding of E-bikes and E-trikes",
+        reporter: "Andrada", date: "Dec 1, 2025",
+        category: "Government & Policy", period: "Prelim",
+        body: "The LTO temporarily suspended the impounding of e-bikes and e-trikes on national highways effective December 1, 2025. LTO Chief Markus Lacanilao stated the suspension allows time for an information and education campaign. Strict enforcement will officially begin on January 2, 2026. The measure aims to improve road safety and address growing concerns about traffic congestion caused by e-bikes and e-trikes."
+      },
+      {
+        title: "Suspension Issue of Rep. Kiko Barzaga",
+        reporter: "Batislaong", date: "Dec 2, 2025",
+        category: "Government & Policy", period: "Prelim",
+        body: "Cavite 4th District Representative Kiko Barzaga had his microphone turned off while delivering a speech in which he mentioned President Marcos. This followed a recommendation by the House Committee on Ethics and Privileges to suspend him for 60 days. Barzaga expressed concern that members of the House appeared 'afraid,' which he believed led to the microphone being cut. The incident raises questions about freedom of speech within the legislative body."
+      },
+      {
+        title: "Weather Update in Koronadal City",
+        reporter: "Caayaman", date: "Dec 3, 2025",
+        category: "Weather", period: "Prelim",
+        body: "Koronadal City is expected to be partly sunny with cloud cover throughout the day, with scattered rain showers likely in the afternoon and evening. Temperatures range from 24 degrees Celsius in the morning to 31 degrees Celsius during the day. High humidity may make it feel warmer than the actual temperature. Residents are advised to stay hydrated, wear light clothing, and bring umbrellas when going outside."
+      },
+      {
+        title: "Possible Impeachment Complaint Against VP Sara Duterte",
+        reporter: "Cautivar", date: "Dec 8, 2025",
+        category: "Government & Policy", period: "Prelim",
+        body: "Vice President Sara Duterte stated that her camp is prepared for a possible new impeachment complaint from various groups. The Senate had previously archived an earlier complaint due to the constitutional one-year ban on filing multiple impeachment cases. The restriction is expected to expire in February, potentially allowing a new complaint to proceed. Her statement signals readiness to face both legal and political challenges."
+      },
+      {
+        title: "Graduating Student Found Stabbed to Death in Her Room",
+        reporter: "Censer", date: "Dec 9, 2025",
+        category: "Crime & Safety", period: "Prelim",
+        body: "A 21-year-old graduating student, identified by the alias Jean, was found dead inside her room with stab wounds in General Santos City. Her family is seeking justice and authorities are investigating the case."
+      },
+      {
+        title: "Gasoline Price Hike: 34th Increase This Year",
+        reporter: "Corneja", date: "Dec 10, 2025",
+        category: "Economy", period: "Prelim",
+        body: "According to 24 Oras, gasoline prices increased by 1.20 pesos per liter starting Tuesday. This marks the 34th price increase for the year, according to GMA Integrated News."
+      },
+ 
+      // ── MIDTERM ─────────────────────────────────────────
+      {
+        title: "German National Arrested for Child Pornography Cases in Kidapawan",
+        reporter: "Deygabi", date: "Jan 13, 2026",
+        category: "Crime & Safety", period: "Midterm",
+        body: "A German national wanted for 10 child pornography cases was arrested in Kidapawan City, North Cotabato. Authorities conducted a joint operation in Villanueva Subdivision, Barangay Poblacion. The suspect had been evading law enforcement for several years before being tracked down through coordination between local and international authorities. The arrest highlights the government's efforts to combat cybercrime and protect children from exploitation."
+      },
+      {
+        title: "Two Motorcycles Collide Along National Highway in Koronadal City",
+        reporter: "Espada", date: "Jan 14, 2026",
+        category: "Accidents", period: "Midterm",
+        body: "Two motorcycles collided along the national highway in Purok Maunlad, Barangay Saravia, Koronadal City. The accident caused injuries to the drivers and passengers involved. Authorities responded quickly and brought the victims to a nearby hospital. Initial investigations suggest that overspeeding and lack of caution may have contributed to the incident."
+      },
+      {
+        title: "Multiple National Updates: Fuel, Volcano, Media Leadership",
+        reporter: "Felongco", date: "Jan 19, 2026",
+        category: "National News", period: "Midterm",
+        body: "Several important national updates: Gasoline prices increased by 1.20 pesos per liter, marking the 34th price hike of the year. Kanlaon Volcano in Negros erupted, prompting authorities to raise Alert Level 3. GMA Integrated News announced the retirement of Oliver Amoroso, with Michelle Seva and Marivic Araneta appointed as Officers-in-Charge."
+      },
+      {
+        title: "King Cobra Killed by Residents in Polomolok, South Cotabato",
+        reporter: "Geronimo", date: "Jan 20, 2026",
+        category: "Environment", period: "Midterm",
+        body: "A king cobra, locally known as 'banakon,' was killed by residents in Purok Tinefulan, Barangay Maligo, Polomolok, South Cotabato. The snake was found in a residential area, causing fear among locals. Residents killed the snake to ensure safety, although authorities reminded the public to contact wildlife officials in such situations."
+      },
+      {
+        title: "Three Gunmen Killed in Ambush Targeting Mayor Ampatuan in Maguindanao",
+        reporter: "Higado", date: "Jan 21, 2026",
+        category: "Crime & Safety", period: "Midterm",
+        body: "Three gunmen were killed following an ambush targeting Shariff Aguak Mayor Datu Akmad 'Mitra' Ampatuan in Maguindanao del Sur. The attack occurred in broad daylight and led to a chase between authorities and the suspects. The mayor survived the incident, while the gunmen were neutralized. Investigations are ongoing to determine the motive behind the attack."
+      },
+      {
+        title: "Health Authorities Issue Alert on Nipah Virus",
+        reporter: "Higremal", date: "Feb 2, 2026",
+        category: "Health", period: "Midterm",
+        body: "Health authorities issued an alert regarding the Nipah Virus (NiV), a highly lethal zoonotic disease transmitted from animals to humans, particularly through fruit bats or flying foxes. Experts warn that the virus can spread through contaminated food and direct contact, urging the public to remain cautious and practice proper hygiene."
+      },
+      {
+        title: "700 Kilograms of Garbage Collected in Koronadal City Cleanup Drive",
+        reporter: "Muyco", date: "Feb 9, 2026",
+        category: "Environment", period: "Midterm",
+        body: "Approximately 700 kilograms of garbage were collected by the City Environment and Natural Resources Office (CENRO) in Koronadal City. The cleanup was carried out by Task Force Kaayusan and Kalinisan near the DPWH view deck close to the Bishop's Palace in Barangay Sta. Cruz. The initiative aims to promote cleanliness, environmental awareness, and proper waste disposal."
+      },
+      {
+        title: "Former House Speaker Jose de Venecia Jr. Passes Away at 89",
+        reporter: "Orillo", date: "Feb 10, 2026",
+        category: "National News", period: "Midterm",
+        body: "Former House Speaker Jose de Venecia Jr. has passed away at the age of 89. He was known for his long-standing service in Philippine politics and contributions to national development. Tributes poured in from fellow politicians and citizens honoring his legacy."
+      },
+      {
+        title: "Aleson Shipping Lines to Face Administrative Charges After Ship Sinking",
+        reporter: "Padrones", date: "Feb 11, 2026",
+        category: "Accidents", period: "Midterm",
+        body: "Aleson Shipping Lines is set to face administrative charges following the sinking of M/V Trisha Kerstin 3. According to the Department of Transportation, overloading was identified as one of the primary causes of the incident. Authorities are continuing their investigation to ensure accountability and prevent similar accidents in the future."
+      },
+      {
+        title: "Michelle Dee Files Cyber Libel Complaint Against Xian Gaza",
+        reporter: "Santiago", date: "Feb 17, 2026",
+        category: "Crime & Safety", period: "Midterm",
+        body: "Beauty queen and actress Michelle Dee filed a cyber libel complaint with the NBI against internet personality Xian Gaza and several social media pages. The complaint was filed after alleged defamatory statements circulated online. Authorities will investigate the matter further."
+      },
+       {
+        title: "Akbayan, SIKLAB Hold ‘People Power vs. EJK’ Rally as Duterte Faces ICC Hearing",
+        reporter: "Tablazon", date: "Feb 18, 2026",
+        category: "Government & Policy", period: "Midterm",
+        body: "Members of the Akbayan Party-list and SIKLAB staged a protest rally dubbed “People Power vs. Duterte’s EJK” at Boy Scout Circle on February 23, 2026. The demonstration coincided with the opening of the confirmation of charges hearing of former president Rodrigo Duterte before the International Criminal Court over alleged extrajudicial killings. Echoing the spirit of People Power Revolution, protesters tied yellow ribbons and carried placards calling for accountability, justice for victims, and respect for human rights."
+       },
+        {
+        title: "Malacañang: February 18 is Not a Holiday Despite Ramadan and Ash Wednesday Overlap",
+        reporter: "Sorilla", date: "Feb 19, 2026",
+        category: "Government & Policy", period: "Midterm",
+        body: "Malacañang clarified that February 18 is not a holiday, despite marking both the first day of Ramadan and Ash Wednesday. Ramadan is an important observance for Muslims, while Ash Wednesday signals the start of Lent for Christians. The overlap highlights the country's cultural and religious diversity."
+      },
+ 
+      // ── PRE-FINAL ────────────────────────────────────────
+      {
+        title: "US Military Releases Footage of Strikes; Ali Khamenei Reportedly Killed",
+        reporter: "Aman", date: "Mar 2, 2026",
+        category: "International", period: "Pre-Final",
+        body: "The United States military released video footage and images showing warships and aircraft launching coordinated strikes during a major military operation. The operation is believed to have resulted in the death of Ali Khamenei. US officials stated the strikes targeted high-value individuals and strategic locations. Independent confirmation is still being awaited and regional tensions remain high."
+      },
+      {
+        title: "War Monument in South Korea Honors 100 Filipino Korean War Heroes",
+        reporter: "Ambaan", date: "Mar 3, 2026",
+        category: "International", period: "Pre-Final",
+        body: "A 4,000-square-meter war monument in South Korea honors 100 Filipino soldiers who sacrificed their lives during the Korean War. Their names are engraved on the monument as a tribute to their bravery and heroism. The memorial stands as a reminder of the strong historical ties between the Philippines and South Korea."
+      },
+      {
+        title: "Sara Duterte Legal Team to Review House Actions on Impeachment Complaints",
+        reporter: "Amorga", date: "Mar 3, 2026",
+        category: "Government & Policy", period: "Pre-Final",
+        body: "The legal team of VP Sara Duterte announced they will carefully review the actions taken by the House of Representatives after lawmakers declared the third and fourth impeachment complaints as sufficient in form and substance. The legal team emphasized they will assess all legal options moving forward, signaling a potentially significant political and legal battle ahead."
+      },
+      {
+        title: "DOE Issues Show-Cause Orders to 54 Gas Stations Over Suspected Overpricing",
+        reporter: "Andrada", date: "Mar 9, 2026",
+        category: "Economy", period: "Pre-Final",
+        body: "The Department of Energy (DOE) issued show-cause orders against at least 54 gas stations nationwide suspected of taking advantage of looming oil price increases triggered by tensions in the Middle East. The DOE warned that violations such as overpricing or unfair practices will be dealt with accordingly. Authorities are intensifying monitoring to protect consumers from unjust fuel price hikes."
+      }, 
+      {
+        title: "Sara Duterte Legal Team to Review House Actions on Impeachment Complaints",
+        reporter: "Dable",
+        date: "Apr 8, 2026",
+        category: "Politics",
+        period: "Final",
+        body: "The legal team of Vice President Sara Duterte said it will review the actions taken by the House of Representatives after lawmakers found the third and fourth impeachment complaints against her sufficient in form and substance."
+      },
+ 
+      // ── FINAL ────────────────────────────────────────────
+      {
+        title: "SGA BARMM Councilor Shot Along National Highway in Maguindanao",
+        reporter: "Ariola", date: "Mar 16, 2025",
+        category: "Crime & Safety", period: "Final",
+        body: "The first councilor of the Nabalawag Special Geographic Area (SGA) under BARMM was shot along the national highway in Barangay Poblacion 8 at 12:33 PM on Monday, March 16. The victim was immediately brought to a hospital and is currently receiving medical treatment."
+      },
+      {
+        title: "Fuel Surcharge for Flights Booked April 1-15, 2026 to Rise to Level 8",
+        reporter: "Batislaong", date: "Apr 2026",
+        category: "Economy", period: "Final",
+        body: "Flights booked between April 1 and 15, 2026 will be costlier by as much as fuel surcharge level 8. The increase is linked to rising global oil prices affecting airline operational costs."
+      },
+      {
+        title: "House Justice Committee Resumes Deliberations on VP Sara Duterte Impeachment",
+        reporter: "Batoctoy", date: "Apr 2026",
+        category: "Government & Policy", period: "Final",
+        body: "The House of Representatives' justice committee resumed Wednesday deliberations on the 3rd and 4th impeachment complaints against Vice President Sara Duterte. The proceedings continue as the legal and political case against the VP progresses."
+      },
+      {
+        title: "Trillanes Files New Cyber Libel Case Against Ex-Marines Group at DOJ",
+        reporter: "Calanao", date: "Apr 2026",
+        category: "Crime & Safety", period: "Final",
+        body: "Former Senator Antonio Trillanes IV filed a new cyber libel case against an ex-marines group at the Department of Justice (DOJ). This followed statements made by the group in media claiming they delivered money to Trillanes' house intended for the International Criminal Court (ICC)."
+      },
+      {
+        title: "PAGASA Declares Start of Dry Season Nationwide",
+        reporter: "Cautivar", date: "Apr 2026",
+        category: "Weather", period: "Final",
+        body: "The Philippine Atmospheric, Geophysical and Astronomical Services Administration (PAGASA) has officially declared the start of the dry season, marking the beginning of hotter weather conditions across the country."
+      },
+      {
+        title: "Philippine Government Allocates 20 Billion Pesos Fuel Buffer to Counter Oil Price Surge",
+        reporter: "Cayugan", date: "Apr 2026",
+        category: "Economy", period: "Final",
+        body: "The Philippine government is pouring 20 billion pesos into a fuel buffer to blunt the impact of an oil price surge driven by the Middle East crisis. Authorities warn that pump prices could spike sharply and strain both consumers and the broader economy. The government is scrambling to secure fuel supplies."
+      },
+      {
+        title: "Houthi Group Launches Attacks on Israel",
+        reporter: "Censer", date: "Apr 2026",
+        category: "International", period: "Final",
+        body: "The Houthi group, a known ally of Iran, launched two separate attacks on Israel. According to a Reuters report, the group stated their operations will resume in the coming days. Israel responded with retaliatory strikes against the Houthi group."
+      },
+      {
+        title: "Five Policemen Ambushed in Shariff Aguak, Maguindanao del Sur",
+        reporter: "Corcuera", date: "Apr 2026",
+        category: "Crime & Safety", period: "Final",
+        body: "A police car carrying five policemen was ambushed in Barangay Poblacion, Shariff Aguak, Maguindanao del Sur. The vehicle was riddled with bullets, resulting in some officers killed and others wounded in the attack. Authorities are investigating the incident."
+      },
+      {
+        title: "Supermarket Prices Expected to Rise Due to Gasoline Price Hike",
+        reporter: "Corneja", date: "Apr 1, 2026",
+        category: "Economy", period: "Final",
+        body: "According to GMA News, prices of several products in supermarkets are expected to rise starting April 1, 2026, as a direct result of the recent increase in gasoline prices. Consumers are advised to prepare for higher costs on basic goods."
+      },
+       {
+        title: "Drinking is Not Allowed on the Street",
+        reporter: "Dable", date: "Apr 6, 2026",
+        category: "Public Safety",period: "Final",
+        body: "DILG Secretary Jonvic Remulla reminds the public that drinking alcoholic beverages on the street is prohibited, as it has been identified as a common source of trouble and disturbances."
+       },
+       {
+       title: "Astronauts Surpass Apollo 13 Distance Record",
+      reporter: "Deygabi",
+      date: "Apr 7, 2026",
+      category: "Science",
+      period: "Final",
+      body: "Less than an hour before beginning the fly-around and intensive lunar observations, four astronauts surpassed the distance record of 248,655 miles previously set by Apollo 13 in April 1970."
+      },
+       {
+      title: "PCO to Take Legal Action vs False Health Claims on President Marcos",
+      reporter: "Diano",
+      date: "Apr 8, 2026",
+      category: "Politics",
+      period: "Final",
+      body: "The Presidential Communications Office (PCO) announced it will take legal action against individuals spreading false information about President Bongbong Marcos’s health. Malacañang reiterated that the president is in good condition. PCO Secretary Dave Gomez said they are gathering evidence and plan to file a complaint with the Department of Justice in the coming week."
+}
+
+    ];
+ 
+    const PERIODS = ["All", "Prelim", "Midterm", "Pre-Final", "Final"];
+    let activeFilter = "All";
+    let activePeriod = "All";
+ 
+    function getCategories() {
+      return ["All", ...new Set(news.map(n => n.category))];
+    }
+ 
+    function setFilter(cat) {
+      activeFilter = cat;
+      renderFilters();
+      renderList();
+    }
+ 
+    function setPeriod(p) {
+      activePeriod = p;
+      renderPeriodBar();
+      renderList();
+    }
+ 
+    function renderFilters() {
+      document.getElementById("filter-bar").innerHTML = getCategories().map(c =>
+        `<button class="filter-btn ${c === activeFilter ? 'active' : ''}" onclick="setFilter('${c}')">${c}</button>`
+      ).join("");
+    }
+ 
+    function renderPeriodBar() {
+      document.getElementById("period-bar").innerHTML = PERIODS.map(p =>
+        `<button class="filter-btn ${p !== 'All' ? 'period-btn' : ''} ${p === activePeriod ? 'active' : ''}" onclick="setPeriod('${p}')">${p}</button>`
+      ).join("");
+    }
+ 
+    function renderList() {
+      const q = document.getElementById("search").value.toLowerCase();
+      const filtered = news.filter(n => {
+        const matchCat = activeFilter === "All" || n.category === activeFilter;
+        const matchPeriod = activePeriod === "All" || n.period === activePeriod;
+        const matchSearch = !q || n.title.toLowerCase().includes(q) || n.reporter.toLowerCase().includes(q);
+        return matchCat && matchPeriod && matchSearch;
+      });
+ 
+      document.getElementById("total-count").textContent = filtered.length;
+ 
+      const list = document.getElementById("news-list");
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty">No reports found.</div>';
+        return;
+      }
+ 
+      list.innerHTML = filtered.map((n, i) => `
+        <div class="news-card" id="card-${i}" onclick="toggle(${i})">
+          <div class="card-top">
+            <div class="card-left">
+              <div class="news-title">${n.title}</div>
+              <div class="card-meta">
+                <span class="badge badge-reporter">${n.reporter}</span>
+                <span class="badge badge-date">${n.date}</span>
+                <span class="badge badge-period">${n.period}</span>
+                <span class="badge badge-category">${n.category}</span>
+              </div>
+            </div>
+            <div class="chevron" id="chev-${i}">&#9660;</div>
+          </div>
+          <div class="news-body" id="body-${i}">${n.body}</div>
+        </div>
+      `).join("");
+    }
+ 
+    function toggle(i) { 
+      const body = document.getElementById(`body-${i}`);
+      const chev = document.getElementById(`chev-${i}`);
+      const card = document.getElementById(`card-${i}`);
+      const isOpen = body.classList.contains("show");
+      body.classList.toggle("show", !isOpen);
+      chev.classList.toggle("open", !isOpen);
+      card.classList.toggle("expanded", !isOpen);
+    }
+ 
+    document.getElementById("search").addEventListener("input", renderList);
+ 
+    document.getElementById("reporter-count").textContent = new Set(news.map(n => n.reporter)).size;
+    document.getElementById("cat-count").textContent = new Set(news.map(n => n.category)).size;
+    document.getElementById("total-count").textContent = news.length;
+ 
+    renderFilters();
+    renderPeriodBar();
+    renderList();
+  </script>
+ 
+</body>
+</html>
